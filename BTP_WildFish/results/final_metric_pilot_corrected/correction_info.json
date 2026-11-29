@@ -1,0 +1,14 @@
+{
+  "source_run": "../final_metric_pilot",
+  "source_summary_sha256": "c47ac18b9ec17edb7e24770e12e08e89ec1ecb231b7b932599e32b2412334589",
+  "input_provenance": "Copied original model inputs, annotations, target predictions, and all 72 heatmaps.",
+  "corrections": {
+    "road_drop": "Add independent Gaussian noise after solving linear imputation.",
+    "rotated_box_accuracy": "Use double-precision convex clipping for frame and overlap geometry."
+  },
+  "scoring_script_sha256": {
+    "road_drop_experiment.py": "5c1d39eeff276134cd5fbe7f45d2fd681c0a1438eea726ae11b6cfd1b6659ea0",
+    "metric_pilot/road_drop.py": "daad6d8368edcccd201f13d2bf672da86e6c8da2e189c88a5f250847e18c2a88",
+    "metric_pilot/maxboxacc_v2.py": "bcdad3ca2289b751bbe76765b641b635865fad5bb6d447889b7ebecfd6285dae"
+  }
+}

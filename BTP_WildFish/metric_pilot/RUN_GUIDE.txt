@@ -1,0 +1,153 @@
+WildFish metric pilot
+=====================
+
+Use results/final_metric_pilot_corrected for the report and slides. Its
+summary.csv and grids contain the revised ROAD-drop and rotated box
+scores for the eight selected photos. The original results are archived
+in results/final_metric_pilot. Pass --run explicitly when reproducing
+the corrected results or preparing a new sample.
+
+1. Set up the folder
+
+   Keep the installed metric_pilot folder beside cam_experiment.py and
+   road_drop_experiment.py in Desktop/BTP/BTP_WildFish. This package uses
+   those scripts for generating maps and for ROAD imputation.
+
+   Open Terminal and run:
+
+     cd "$HOME/Desktop/BTP/BTP_WildFish"
+     mkdir -p pilot_images
+
+   In Finder, copy your selected WildFish JPG or PNG photos directly into
+   pilot_images. About eight is enough for a curated pilot. Use the original
+   photos, with distinct names. Select them before inspecting the scores.
+   Keep the original datasets in place.
+
+2. Prepare and annotate the images
+
+     ./.venv/bin/python metric_pilot/prepare_pilot.py --run results/final_metric_pilot_02
+     open results/final_metric_pilot_02/annotate.html
+
+   Choose the region you want to evaluate. The page starts with
+   "whole fish". Use one consistent meaning across the selected photos.
+   In Freehand mode, drag around the visible region and release to close.
+   Click outline is an alternative for clicking corners and closing a polygon.
+   The cyan outline is used for Pixel AP and normalized energy. A pink
+   slanted rectangle fits the outline automatically. To adjust it, select
+   the outline, click Adjust slanted box, click both ends of one long
+   side, then click anywhere along the opposite side. Draw separate
+   outlines if the same target appears more than once in a photo.
+
+   Click Download annotations.json when all photos are traced. The page
+   exports coordinates on the same 224 × 224 inputs the model uses. The
+   model and the heatmap metrics use the full image.
+
+3. Run the experiment
+
+     ./.venv/bin/python metric_pilot/run_pilot.py --run results/final_metric_pilot_02 --annotations "$HOME/Downloads/annotations.json"
+
+   Use the actual download path if your browser saved it elsewhere or
+   added a suffix. The script validates that the annotations match the
+   selected photos and saves a copy in the run folder. If annotations.json
+   is already in the run folder, run the command without --annotations.
+
+   The first run generates fresh maps from your selected photos. It uses
+   the existing ImageNet-pretrained ResNet18 and the same nine methods
+   in the PPT. The default is CPU. Score-CAM, Ablation-CAM, and the
+   ROAD perturbations can take several minutes across all photos.
+
+   If interrupted, repeat the command. Complete heatmaps and matching
+   ROAD checkpoints are reused. To reproduce the corrected eight-photo
+   experiment from its saved inputs and maps:
+
+     ./.venv/bin/python -B metric_pilot/run_pilot.py --run results/final_metric_pilot_corrected
+
+   To change the CAM device partway through, start a new run or move that
+   run's heatmaps folder out of the run directory before rerunning with the
+   new --device. The photo manifest and boxes can stay in place. Changing
+   device may change the predictions or map values.
+
+4. Inspect the finished output
+
+     open results/final_metric_pilot_corrected
+
+   summary.csv has one row per method with the aggregate scores, including
+   standard MaxBoxAccV2 and the separately labeled rotated box accuracy.
+   grids/ has one PNG per photo, with each method's scores on its panel.
+   metrics/ has separate per_image.csv and summary.csv for each metric.
+   metrics/road_drop/removal_curve.csv records the probability and drop
+   at each of the four removal percentages.
+   sample.csv and annotations.json identify the inputs and drawn shapes.
+   predictions.csv and cam_setup.json describe the model setup and targets.
+   run_info.json records the annotated region and completion status.
+
+   The methods explain the ResNet18 prediction in the ImageNet label
+   space. Eigen-CAM is class-agnostic. Mention this in the report.
+
+5. Run a metric independently if needed
+
+   Generate the shared maps first if they are missing:
+
+     ./.venv/bin/python metric_pilot/generate_heatmaps.py --run results/final_metric_pilot_corrected
+
+   Then run any of these from BTP_WildFish:
+
+     ./.venv/bin/python metric_pilot/pixel_ap.py --run results/final_metric_pilot_corrected
+     ./.venv/bin/python metric_pilot/maxboxacc_v2.py --run results/final_metric_pilot_corrected
+     ./.venv/bin/python metric_pilot/normalized_energy.py --run results/final_metric_pilot_corrected
+     ./.venv/bin/python metric_pilot/road_drop.py --run results/final_metric_pilot_corrected
+
+   After all four are available, rebuild the comparison grids:
+
+     ./.venv/bin/python metric_pilot/make_comparison_grids.py --run results/final_metric_pilot_corrected
+
+   After revising any boxes, use run_pilot.py again so the three box
+   metrics and the comparison grids all use the revised annotations.
+
+How to describe the scores
+--------------------------
+
+Pixel AP ranks pixels using the traced silhouette as a binary reference. The combined
+summary uses the mean of per-image AP values. The metric-specific summary
+also gives pooled AP over the pixels of all images.
+
+MaxBoxAccV2 sweeps heat thresholds from 0.00 through 0.99 in steps of 0.01.
+For each method and IoU cutoff (0.30, 0.50, 0.70), the heat threshold that
+works best across the sample is shared by all images. The number on each
+panel is the number of hits out of three. The summary is the mean hit
+fraction across the sample. This is a descriptive pilot score.
+Standard MaxBoxAccV2 uses axis-aligned reference boxes fitted to the
+outlines. The rotated variant uses the same threshold sweep and IoU
+cutoffs but replaces both predicted and reference boxes with rotated
+rectangles. Rectangles extending beyond the frame are clipped before
+the overlap is measured. Report this variant as rotated box accuracy.
+
+Normalized energy divides the share of heat inside the annotation by
+the traced region's share of the image area. A uniform nonzero map has a score of 1×.
+An all-zero map has no heat to distribute. Its energy is blank in the
+CSV and shown as N/A in the grid. The summary records how many images
+contributed to each energy average.
+
+ROAD-drop uses the same model output as the map's target for scoring.
+At 20%, 40%, 60%, and 80%, it compares removing the hottest and coolest
+pixels using linear imputation followed by independent Gaussian noise
+with standard deviation 0.01 in normalized input space. The score is the
+mean of (p_coolest_removed − p_hottest_removed) / p_original.
+
+For the report, save the final run with the source scripts. Include N
+and how you selected the images, the annotated region, the combined
+table, and one grid that illustrates an interesting agreement or
+disagreement between localization and ROAD-drop. The sample supports
+a pilot comparison on the selected photos.
+
+Sources
+-------
+
+MaxBoxAccV2 and Pixel AP
+https://arxiv.org/abs/2007.04178
+
+Energy share inside a box
+https://arxiv.org/abs/1910.01279
+
+ROAD perturbation protocol
+https://proceedings.mlr.press/v162/rong22a.html

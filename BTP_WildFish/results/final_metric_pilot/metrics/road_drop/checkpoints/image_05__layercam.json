@@ -1,0 +1,61 @@
+{
+  "settings": {
+    "model": "torchvision ResNet18 IMAGENET1K_V1",
+    "probability": "Original top-1 ImageNet target, held fixed in all forward passes",
+    "formula": "Mean over k of (p_LeRF(k) - p_MoRF(k)) / max(p_original, 1e-8)",
+    "removal_percentages": [
+      20,
+      40,
+      60,
+      80
+    ],
+    "imputation": "Existing WildFish noisy linear imputation in normalized input space",
+    "base_seed": 42,
+    "device": "cpu",
+    "torch": "2.14.1",
+    "source_sha256": "9bedb1f517f624454cdff48142527f2654616504c0a7e05bf0fcd6492ae2afe6",
+    "input_sha256": "8d8615038e0df1e45c58a0e11f7559578e9568430a162784cfb928a1c8c1e935",
+    "heatmap_sha256": "2f33fbd99bada3403642076a9e8f62cb23e9b618110c39b73c1162c004c940ca",
+    "class_index": 390,
+    "original_probability": 0.4423730969429016,
+    "image_seed": 4042
+  },
+  "rows": [
+    {
+      "k": 20,
+      "p0": 0.4423730969429016,
+      "p_morf": 0.015288763679564,
+      "p_lerf": 0.4548366069793701,
+      "drop_morf": 0.9654392100577098,
+      "drop_lerf": -0.02817420435962273,
+      "gap": 0.9936134144173325
+    },
+    {
+      "k": 40,
+      "p0": 0.4423730969429016,
+      "p_morf": 0.0013853558339178562,
+      "p_lerf": 0.46971431374549866,
+      "drop_morf": 0.9968683542387826,
+      "drop_lerf": -0.061805785640092974,
+      "gap": 1.0586741398788755
+    },
+    {
+      "k": 60,
+      "p0": 0.4423730969429016,
+      "p_morf": 0.0053457533940672874,
+      "p_lerf": 0.10094767063856125,
+      "drop_morf": 0.9879157357646519,
+      "drop_lerf": 0.7718042273904581,
+      "gap": 0.2161115083741938
+    },
+    {
+      "k": 80,
+      "p0": 0.4423730969429016,
+      "p_morf": 0.004842263180762529,
+      "p_lerf": 0.00196222891099751,
+      "drop_morf": 0.9890538931634273,
+      "drop_lerf": 0.9955643122862627,
+      "gap": -0.0065104191228354535
+    }
+  ]
+}

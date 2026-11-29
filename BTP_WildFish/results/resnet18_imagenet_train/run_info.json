@@ -1,0 +1,35 @@
+{
+  "args": {
+    "root": "WildFish163",
+    "check": false,
+    "verify": false,
+    "split": "train",
+    "ckpt": null,
+    "class_names": null,
+    "only_correct": false,
+    "device": "auto",
+    "n_images": 40,
+    "per_class": 1,
+    "seed": 42,
+    "image": null,
+    "methods": "cam,guided_backprop,gradcam,gradcam++,layercam,scorecam,ablationcam,eigencam,fullgrad",
+    "no_controls": false,
+    "no_road": false,
+    "road_percentiles": [
+      20,
+      40,
+      60,
+      80
+    ],
+    "min_conf": 0.0,
+    "grids": -1,
+    "out": "results",
+    "fresh": false
+  },
+  "model": "torchvision ResNet18, ImageNet weights (not fine-tuned on WildFish)",
+  "device": "mps",
+  "n_images": 40,
+  "road_scale": "probability",
+  "torch": "2.14.1",
+  "grad-cam": "1.5.7"
+}

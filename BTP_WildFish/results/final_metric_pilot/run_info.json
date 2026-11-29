@@ -1,0 +1,22 @@
+{
+  "sample_type": "user-selected WildFish pilot",
+  "n_images": 8,
+  "annotation_target": "whole fish",
+  "annotations_file": "annotations.json",
+  "annotations_sha256": "3f9fbf5ab09a421fec0e68e6f6665c9fcd195e9ff9028eef7442d9ace1a1ddc4",
+  "spatial_regions": "Freehand outlines and rotated reference rectangles",
+  "methods": [
+    "Guided Backprop",
+    "CAM",
+    "Grad-CAM",
+    "Grad-CAM++",
+    "Ablation-CAM",
+    "Eigen-CAM",
+    "FullGrad",
+    "LayerCAM",
+    "Score-CAM"
+  ],
+  "heatmap_settings": "cam_setup.json",
+  "road_settings": "metrics/road_drop/setup.json",
+  "status": "complete"
+}

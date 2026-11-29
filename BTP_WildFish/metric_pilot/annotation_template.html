@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WildFish annotation</title>
+<style>
+  :root { font-family: system-ui, sans-serif; color: #202337; background: #f3f4f8; }
+  body { max-width: 1020px; padding: 24px 18px 36px; margin: auto; }
+  h1 { margin: 0 0 10px; font-size: 1.85rem; }
+  h2 { margin: 0 0 10px; font-size: 1.06rem; overflow-wrap: anywhere; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 263px; gap: 16px; }
+  section, aside { background: white; border: 1px solid #d9dce8; border-radius: 10px; padding: 15px; }
+  p { font-size: .93rem; line-height: 1.5; margin: 10px 0; }
+  canvas { display: block; margin: auto; width: min(100%, 510px); height: auto; touch-action: none;
+           cursor: crosshair; background: #e7e9f1; border-radius: 6px; }
+  button, select, input { font: inherit; }
+  button { border: 1px solid #a0a4b6; background: white; border-radius: 5px; color: #282647;
+           padding: 7px 10px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:hover:enabled { background: #eeeffa; }
+  button[aria-pressed="true"], button[aria-current="true"] { background: #e6e3f8; border-color: #4c378c; }
+  .primary { width: 100%; color: white; background: #442b86; border-color: #442b86; margin-top: 12px; }
+  .primary:hover:enabled { background: #5639a0; }
+  .buttons, #jump { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; }
+  label { display: block; margin-top: 12px; }
+  input, select { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; }
+  .outline { color: #006669; }
+  .rotated { color: #a11867; }
+  @media (max-width: 740px) { main { grid-template-columns: 1fr; } }
+</style>
+<h1>WildFish annotation</h1>
+<main>
+  <section aria-label="Photo annotation">
+    <h2 id="image-title"></h2>
+    <div class="buttons" aria-label="Annotation tools">
+      <button id="trace" aria-pressed="true">Freehand</button>
+      <button id="polygon" aria-pressed="false">Click outline</button>
+      <button id="rotate" aria-pressed="false">Adjust slanted box</button>
+      <button id="finish" disabled>Close outline</button>
+      <button id="cancel" disabled>Cancel</button>
+    </div>
+    <p id="help"></p>
+    <canvas id="image" width="672" height="672" aria-label="Photo to trace or mark"></canvas>
+    <div class="buttons">
+      <button id="previous">Previous photo</button>
+      <button id="next">Next photo</button>
+      <button id="remove" disabled>Delete selected outline</button>
+    </div>
+    <p id="notice" role="status"></p>
+  </section>
+  <aside>
+    <h2>Photos</h2>
+    <div id="jump"></div>
+    <p id="progress" aria-live="polite"></p>
+    <label for="target">Region to evaluate</label>
+    <input id="target" value="whole fish" maxlength="100">
+    <label for="instance">Selected outline</label>
+    <select id="instance"></select>
+    <p><strong class="outline">Cyan</strong> is the traced region.
+      <strong class="rotated">Pink</strong> is the slanted box fitted to it.
+      Draw separate outlines for multiple instances of the same target.</p>
+    <button id="export" class="primary">Download annotations.json</button>
+  </aside>
+</main>
+<script>
+const run = __RUN_DATA__;
+const pictures = [];
+const byId = id => document.getElementById(id);
+const target = byId("target");
+const canvas = byId("image");
+const ctx = canvas.getContext("2d");
+const size = 224;
+const storageKey = "wildfish-shapes-v2-" + run.id;
+const shapes = run.images.map(() => []);
+let current = 0;
+let active = 0;
+let tool = "trace";
+let draft = [];
+let pointer = null;
+let cursor = null;
+let notice = "";
+
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (Array.isArray(saved?.shapes) && saved.shapes.length === shapes.length) {
+    shapes.splice(0, shapes.length, ...saved.shapes);
+    target.value = saved.target;
+  }
+} catch {}
+
+function cross(a, b, c) {
+  return (b[0]-a[0]) * (c[1]-a[1]) - (b[1]-a[1]) * (c[0]-a[0]);
+}
+
+function convexHull(points) {
+  const sorted = [...new Map(points.map(p => [p.join(","), p])).values()]
+    .sort((a,b) => a[0]-b[0] || a[1]-b[1]);
+  const chain = list => {
+    const result = [];
+    for (const p of list) {
+      while (result.length >= 2 && cross(result.at(-2), result.at(-1), p) <= 0) result.pop();
+      result.push(p);
+    }
+    return result.slice(0,-1);
+  };
+  return chain(sorted).concat(chain([...sorted].reverse()));
+}
+
+function fitBox(points) {
+  const hull = convexHull(points);
+  let best = null;
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i], b = hull[(i+1) % hull.length];
+    const length = Math.hypot(b[0]-a[0], b[1]-a[1]);
+    const ux = (b[0]-a[0])/length, uy = (b[1]-a[1])/length;
+    const u = hull.map(p => p[0]*ux + p[1]*uy);
+    const v = hull.map(p => -p[0]*uy + p[1]*ux);
+    const loU = Math.min(...u), hiU = Math.max(...u);
+    const loV = Math.min(...v), hiV = Math.max(...v);
+    const area = (hiU-loU)*(hiV-loV);
+    if (!best || area < best.area) {
+      const corners = [[loU,loV],[hiU,loV],[hiU,hiV],[loU,hiV]]
+        .map(([x,y]) => [x*ux-y*uy, x*uy+y*ux]);
+      best = {area, corners};
+    }
+  }
+  return best?.area >= 0.5 ? best.corners : null;
+}
+
+function manualBox(a,b,c) {
+  const length = Math.hypot(b[0]-a[0],b[1]-a[1]);
+  if (length < 1) return null;
+  const nx = -(b[1]-a[1])/length, ny = (b[0]-a[0])/length;
+  const width = (c[0]-a[0])*nx + (c[1]-a[1])*ny;
+  if (Math.abs(width) < 1) return null;
+  return [a,b,[b[0]+nx*width,b[1]+ny*width],[a[0]+nx*width,a[1]+ny*width]];
+}
+
+function path(points, color, closed, fillColor) {
+  if (!points.length) return;
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (const point of points.slice(1)) ctx.lineTo(...point);
+  if (closed) ctx.closePath();
+  if (fillColor) { ctx.fillStyle = fillColor; ctx.fill(); }
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+function paint() {
+  ctx.setTransform(3,0,0,3,0,0);
+  ctx.clearRect(0,0,size,size);
+  const photo = pictures[current];
+  if (photo?.complete && photo.naturalWidth) ctx.drawImage(photo,0,0,size,size);
+  for (const [index, shape] of shapes[current].entries()) {
+    ctx.lineWidth = index === active ? 1.35 : 0.8;
+    path(shape.outline,"#4dffff",true,"rgba(45,240,240,.11)");
+    ctx.setLineDash([4,2]);
+    path(shape.rotated_box,"#ff80c8",true);
+    ctx.setLineDash([]);
+  }
+  ctx.lineWidth = 1.2;
+  if (tool === "rotate" && draft.length === 2 && cursor) {
+    path(manualBox(...draft,cursor) ?? [...draft,cursor],"#ff80c8",true);
+  } else {
+    const points = cursor && tool !== "trace" && draft.length ? [...draft,cursor] : draft;
+    path(points,tool === "rotate" ? "#ff80c8" : "#4dffff",false);
+  }
+}
+
+function update() {
+  const group = shapes[current];
+  const count = shapes.filter(group => group.length).length;
+  byId("image-title").textContent = (current+1) + " / " + run.images.length + " · " + run.images[current].name;
+  byId("progress").textContent = count + " of " + run.images.length + " photos traced";
+  byId("notice").textContent = notice;
+  byId("previous").disabled = current === 0;
+  byId("next").disabled = current === shapes.length-1;
+  byId("export").disabled = count !== shapes.length || !target.value.trim() || draft.length > 0;
+  byId("remove").disabled = !group.length;
+  byId("rotate").disabled = !group.length;
+  byId("finish").disabled = tool !== "polygon" || draft.length < 3;
+  byId("cancel").disabled = !draft.length && tool !== "rotate";
+  byId("help").textContent = {
+    trace: "Drag around the visible target and release to close the outline.",
+    polygon: "Click points along the edge, then choose Close outline.",
+    rotate: ["Click the first corner of a long side.", "Click the other end of that side.",
+             "Click anywhere on the opposite side of the box."][draft.length],
+  }[tool];
+  for (const name of ["trace","polygon","rotate"]) byId(name).setAttribute("aria-pressed",String(tool === name));
+  const select = byId("instance");
+  select.replaceChildren(...group.map((_,i) => {
+    const option = document.createElement("option");
+    option.value = i;
+    option.textContent = "Outline " + (i+1);
+    return option;
+  }));
+  select.disabled = !group.length;
+  select.value = active;
+  [...byId("jump").children].forEach((button,i) => {
+    button.textContent = (i+1)+(shapes[i].length ? " ✓" : "");
+    button.setAttribute("aria-current",String(i === current));
+  });
+  paint();
+}
+
+function save() {
+  try { localStorage.setItem(storageKey,JSON.stringify({shapes,target:target.value})); } catch {}
+  update();
+}
+
+function mode(next) {
+  tool = next;
+  draft = [];
+  cursor = null;
+  pointer = null;
+  notice = "";
+  update();
+}
+
+function position(event) {
+  const rect = canvas.getBoundingClientRect();
+  const clamp = n => Math.round(Math.max(0,Math.min(size,n))*100)/100;
+  return [clamp(size*(event.clientX-rect.left)/rect.width),
+          clamp(size*(event.clientY-rect.top)/rect.height)];
+}
+
+function addOutline() {
+  const points = draft;
+  draft = [];
+  cursor = null;
+  const area = Math.abs(points.reduce((total,p,i) => {
+    const q = points[(i+1)%points.length];
+    return total + p[0]*q[1]-p[1]*q[0];
+  },0))/2;
+  const box = area >= 0.5 ? fitBox(points) : null;
+  if (!box) {
+    notice = "Trace around a visible region before closing the outline.";
+    update();
+    return;
+  }
+  active = shapes[current].push({outline:points,rotated_box:box})-1;
+  notice = "Outline saved. The pink box is fitted automatically.";
+  save();
+}
+
+canvas.addEventListener("pointerdown",event => {
+  if (event.button !== 0) return;
+  const p = position(event);
+  notice = "";
+  if (tool === "trace") {
+    pointer = event.pointerId;
+    canvas.setPointerCapture(pointer);
+    draft = [p];
+  } else if (tool === "rotate" && draft.length === 2) {
+    const box = manualBox(...draft,p);
+    if (!box) { notice = "Place the opposite edge farther from the first edge."; update(); return; }
+    shapes[current][active].rotated_box = box;
+    mode("trace");
+    notice = "Slanted box updated.";
+    save();
+    return;
+  } else {
+    draft.push(p);
+  }
+  update();
+});
+
+canvas.addEventListener("pointermove",event => {
+  cursor = position(event);
+  if (tool === "trace" && pointer === event.pointerId) {
+    const last = draft.at(-1);
+    if (Math.hypot(cursor[0]-last[0],cursor[1]-last[1]) >= 0.65) draft.push(cursor);
+  }
+  paint();
+});
+
+canvas.addEventListener("pointerup",event => {
+  if (pointer !== event.pointerId) return;
+  pointer = null;
+  draft.push(position(event));
+  addOutline();
+});
+canvas.addEventListener("pointercancel",() => mode(tool));
+
+function go(index) {
+  current = index;
+  active = 0;
+  mode("trace");
+}
+
+for (const [i,item] of run.images.entries()) {
+  const button = document.createElement("button");
+  button.setAttribute("aria-label","Photo " + (i+1));
+  button.onclick = () => go(i);
+  byId("jump").append(button);
+  const photo = new Image();
+  pictures.push(photo);
+  photo.onload = paint;
+  photo.src = item.src;
+}
+
+for (const name of ["trace","polygon","rotate"]) byId(name).onclick = () => mode(name);
+byId("cancel").onclick = () => mode("trace");
+byId("finish").onclick = addOutline;
+byId("previous").onclick = () => go(current-1);
+byId("next").onclick = () => go(current+1);
+byId("instance").onchange = event => { active = Number(event.target.value); mode("trace"); };
+byId("remove").onclick = () => {
+  shapes[current].splice(active,1);
+  active = Math.max(0,Math.min(active,shapes[current].length-1));
+  mode("trace");
+  save();
+};
+target.oninput = save;
+byId("export").onclick = () => {
+  const images = Object.fromEntries(run.images.map((photo,i) => [photo.id,shapes[i]]));
+  const data = {version:2,run_id:run.id,target:target.value.trim(),images};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "annotations.json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+};
+update();
+</script>
+</html>

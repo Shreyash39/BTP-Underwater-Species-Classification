@@ -1,0 +1,9 @@
+image_id,class_index,predicted_imagenet_class,original_probability
+image_01,1,goldfish,0.9454178810119629
+image_02,397,puffer,0.9794014692306519
+image_03,973,coral reef,0.41007769107818604
+image_04,392,rock beauty,0.554323673248291
+image_05,390,eel,0.4423730969429016
+image_06,390,eel,0.6159725189208984
+image_07,115,sea slug,0.4139079451560974
+image_08,397,puffer,0.23100993037223816

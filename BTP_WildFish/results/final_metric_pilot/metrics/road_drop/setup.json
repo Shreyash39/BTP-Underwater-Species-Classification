@@ -1,0 +1,16 @@
+{
+  "model": "torchvision ResNet18 IMAGENET1K_V1",
+  "probability": "Original top-1 ImageNet target, held fixed in all forward passes",
+  "formula": "Mean over k of (p_LeRF(k) - p_MoRF(k)) / max(p_original, 1e-8)",
+  "removal_percentages": [
+    20,
+    40,
+    60,
+    80
+  ],
+  "imputation": "Existing WildFish noisy linear imputation in normalized input space",
+  "base_seed": 42,
+  "device": "cpu",
+  "torch": "2.14.1",
+  "source_sha256": "9bedb1f517f624454cdff48142527f2654616504c0a7e05bf0fcd6492ae2afe6"
+}

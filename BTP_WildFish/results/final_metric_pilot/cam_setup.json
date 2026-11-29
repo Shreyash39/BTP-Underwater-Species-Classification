@@ -1,0 +1,26 @@
+{
+  "sample_manifest_sha256": "3f42b049236463e3282f79d8c77c88c4de605293ce33704dd6d1e9240c47c2a9",
+  "model": "torchvision ResNet18 IMAGENET1K_V1",
+  "target": "top-1 ImageNet class on the original image; Eigen-CAM is class-agnostic",
+  "input": "224 \u00d7 224 RGB, bilinear resize, ImageNet normalization",
+  "map_postprocessing": "Existing WildFish method implementations with float32 maps in [0, 1]",
+  "methods": [
+    "guided_backprop",
+    "cam",
+    "gradcam",
+    "gradcam++",
+    "ablationcam",
+    "eigencam",
+    "fullgrad",
+    "layercam",
+    "scorecam"
+  ],
+  "layers": "layer4[-1] for Grad-CAM, Grad-CAM++, Ablation-CAM, Eigen-CAM, LayerCAM and Score-CAM; original CAM uses the layer4 output; FullGrad uses bias layers; Guided Backprop uses input gradients",
+  "seed": 42,
+  "device": "cpu",
+  "guided_backprop_device": "cpu",
+  "torch": "2.14.1",
+  "torchvision": "0.29.1",
+  "grad_cam": "1.5.7",
+  "cam_source_sha256": "235efd785f8426a14cb4a9d7440cafa49aab23e8592fea97d505d20b54fe92d3"
+}

@@ -1,0 +1,16 @@
+{
+  "model": "torchvision ResNet18 IMAGENET1K_V1",
+  "probability": "Original top-1 ImageNet target, held fixed in all forward passes",
+  "formula": "Mean over k of (p_LeRF(k) - p_MoRF(k)) / max(p_original, 1e-8)",
+  "removal_percentages": [
+    20,
+    40,
+    60,
+    80
+  ],
+  "imputation": "Linear imputation in normalized input space, then independent Gaussian noise (std 0.01)",
+  "base_seed": 42,
+  "device": "cpu",
+  "torch": "2.14.1",
+  "source_sha256": "5c1d39eeff276134cd5fbe7f45d2fd681c0a1438eea726ae11b6cfd1b6659ea0"
+}
