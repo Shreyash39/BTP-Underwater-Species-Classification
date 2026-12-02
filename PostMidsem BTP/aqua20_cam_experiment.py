@@ -63,7 +63,11 @@ def seed_all(s=SEED):
 
 def load_hf():
     from datasets import load_dataset
-    ds = load_dataset(HF_NAME)
+    local = Path(__file__).resolve().parent / "AQUA20"
+    if (local / "data").is_dir():
+        ds = load_dataset(str(local))
+    else:
+        ds = load_dataset(HF_NAME, revision="5ccc9d6b8d872f6f7be16803ee0020f2107aa732")
     names = ds["train"].features[LBL_COL].names
     return ds, names
 

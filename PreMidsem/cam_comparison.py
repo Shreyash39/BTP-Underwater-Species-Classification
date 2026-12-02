@@ -52,7 +52,7 @@ CAM_METHODS = {
 
 def load_image(path):
     rgb_img = Image.open(path).convert("RGB").resize((224, 224))
-    rgb_img_np = np.array(rgb_img) / 255.0
+    rgb_img_np = np.array(rgb_img).astype(np.float32) / 255.0
     input_tensor = preprocess_image(
         rgb_img_np, mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
     ).to(DEVICE)
