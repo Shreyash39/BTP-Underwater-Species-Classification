@@ -24,4 +24,6 @@ Clone with Git LFS installed and run `git lfs pull` inside the clone to material
 
 **WildFish163.** See [pilot run guide](BTP_WildFish/metric_pilot/RUN_GUIDE.txt) for commands and the saved [runtime settings](BTP_WildFish/results/final_metric_pilot_corrected/cam_setup.json). Use a separate output directory for a fresh run. With the project dependencies installed, run `python metric_pilot/test_metric_regressions.py` from BTP_WildFish for the correction checks. The pretrained torchvision ResNet18 uses its standard IMAGENET1K_V1 weights. The classifier keeps its ImageNet labels.
 
+The separate [spatial-control table](Final/spatial_controls.csv) reproduces the centre-Gaussian and uniform AP controls in the report. Run `python metric_pilot/check_spatial_controls.py` from BTP_WildFish to print it.
+
 The supplied WildFish163 extracted validation folder includes empty files. The two original Parquet sources are included. The reported 40-photo and eight-photo runs used training-folder images. Counts of directory entries should not be interpreted as usable validation images or species accuracy.
